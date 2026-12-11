@@ -1,0 +1,14 @@
+# Keep secrets and local data out of the build context.
+.env
+*.env
+!.env.example
+config.json
+prod-config.json
+history.json
+*.tmp
+data/
+stay-alive
+dist/
+.git
+.github
+.DS_Store

@@ -1,0 +1,55 @@
+{
+  "targets": [
+    {
+      "id": "supabase-app",
+      "name": "My Supabase Project",
+      "type": "supabase",
+      "url": "https://your-project-ref.supabase.co",
+      "apiKey": "sb_publishable_your-key-or-legacy-anon-jwt",
+      "table": "keep_alive",
+      "schema": "public",
+      "schedule": "0 9 * * *",
+      "enabled": true,
+      "timeoutSeconds": 10
+    },
+    {
+      "id": "upstash-rest",
+      "name": "Upstash Redis (REST URL + token)",
+      "type": "upstash",
+      "url": "https://your-db.upstash.io",
+      "apiKey": "your-upstash-rest-token",
+      "schedule": "0 0 * * *",
+      "enabled": true,
+      "timeoutSeconds": 10
+    },
+    {
+      "id": "upstash-redis",
+      "name": "Upstash Redis (rediss:// URL)",
+      "type": "upstash",
+      "url": "rediss://default:your-password@your-db.upstash.io:6379",
+      "schedule": "0 0 * * *",
+      "enabled": true,
+      "timeoutSeconds": 10
+    },
+    {
+      "id": "supabase-postgres",
+      "name": "Supabase Direct Postgres (Optional)",
+      "type": "postgres",
+      "url": "postgresql://postgres.your-project-ref:your-db-password@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres",
+      "query": "SELECT 1",
+      "schedule": "0 9 * * *",
+      "enabled": false,
+      "timeoutSeconds": 10
+    },
+    {
+      "id": "http-health",
+      "name": "Backend Healthcheck",
+      "type": "http",
+      "url": "https://your-app.onrender.com/health",
+      "method": "GET",
+      "schedule": "*/15 * * * *",
+      "enabled": false,
+      "timeoutSeconds": 10
+    }
+  ]
+}

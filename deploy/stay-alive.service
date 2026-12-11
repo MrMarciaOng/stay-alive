@@ -1,0 +1,27 @@
+[Unit]
+Description=Stay Alive - keep-alive pinger for Supabase / Upstash with web UI
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=stayalive
+Group=stayalive
+WorkingDirectory=/var/lib/stay-alive
+# DATABASE_URL, STAY_ALIVE_ENCRYPTION_KEY, STAY_ALIVE_PASSWORD, TZ (see .env.example).
+# Create with: sudo install -m 600 -o root -g root /dev/null /etc/stay-alive/stay-alive.env
+EnvironmentFile=/etc/stay-alive/stay-alive.env
+# Listen on loopback only; NGINX exposes it on your domain.
+ExecStart=/usr/local/bin/stay-alive -addr 127.0.0.1:8080
+Restart=always
+RestartSec=5
+TimeoutStopSec=45
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/stay-alive
+
+[Install]
+WantedBy=multi-user.target

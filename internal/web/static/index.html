@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stay Alive — Serverless Keep-Alive Monitor</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <span class="pulse-dot"></span>
+        </div>
+        <div>
+          <h1>Stay Alive</h1>
+          <p class="subtitle" id="serverMeta">Connecting to scheduler…</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="themeToggleBtn" class="btn btn-ghost" type="button" title="Toggle light/dark theme">
+          <span id="themeIcon">☀</span>
+        </button>
+        <button id="pingAllBtn" class="btn btn-secondary" type="button">
+          Ping All
+        </button>
+        <button id="addTargetBtn" class="btn btn-primary" type="button">
+          + Add Target
+        </button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- Summary KPI Strip -->
+      <section class="stats-grid" aria-label="Overview stats">
+        <div class="stat-card">
+          <span class="stat-label">Total Targets</span>
+          <span class="stat-value" id="statTotal">0</span>
+          <span class="stat-meta" id="statEnabledMeta">0 active cron jobs</span>
+        </div>
+        <div class="stat-card stat-healthy">
+          <span class="stat-label">Healthy</span>
+          <span class="stat-value" id="statHealthy">0</span>
+          <span class="stat-meta">Last ping succeeded</span>
+        </div>
+        <div class="stat-card stat-failing">
+          <span class="stat-label">Failing</span>
+          <span class="stat-value" id="statFailing">0</span>
+          <span class="stat-meta">Needs attention</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Paused / Pending</span>
+          <span class="stat-value" id="statPaused">0</span>
+          <span class="stat-meta" id="statPendingMeta">0 awaiting first ping</span>
+        </div>
+      </section>
+
+      <!-- Toolbar -->
+      <section class="section-header">
+        <div class="filter-tabs" role="tablist" aria-label="Filter targets by type">
+          <button class="filter-tab active" data-type="all" type="button">All</button>
+          <button class="filter-tab" data-type="supabase" type="button">Supabase</button>
+          <button class="filter-tab" data-type="upstash" type="button">Upstash</button>
+          <button class="filter-tab" data-type="redis" type="button">Redis</button>
+          <button class="filter-tab" data-type="postgres" type="button">Postgres</button>
+          <button class="filter-tab" data-type="http" type="button">HTTP</button>
+        </div>
+        <div class="search-wrap">
+          <input id="searchInput" type="search" placeholder="Filter by name, host, or table…" aria-label="Filter targets" />
+        </div>
+      </section>
+
+      <!-- Targets List -->
+      <section id="targetsContainer" class="targets-grid" aria-live="polite"></section>
+
+      <!-- Recent Activity -->
+      <section class="activity-section">
+        <div class="activity-header">
+          <div>
+            <h2>Recent Activity</h2>
+            <p class="muted">Latest scheduled and manual keep-alive pings</p>
+          </div>
+          <div class="activity-controls">
+            <select id="historyFilter" aria-label="Filter activity by target">
+              <option value="">All targets</option>
+            </select>
+            <button id="refreshBtn" class="btn btn-ghost btn-sm" type="button">Refresh</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="activity-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Target</th>
+                <th>Type</th>
+                <th>Trigger</th>
+                <th>Status</th>
+                <th>Latency</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody">
+              <tr><td colspan="7" class="empty-cell">No ping history yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Add / Edit Modal -->
+  <div id="targetModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modalTitle">Add Keep-Alive Target</h2>
+        <button id="closeModalBtn" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <form id="targetForm" class="modal-body">
+        <input type="hidden" id="fieldId" />
+
+        <div class="field">
+          <label>Service Type</label>
+          <div class="type-selector" id="typeSelector">
+            <button type="button" class="type-card active" data-value="supabase">
+              <span class="type-name">Supabase</span>
+              <span class="type-desc">REST table query</span>
+            </button>
+            <button type="button" class="type-card" data-value="upstash">
+              <span class="type-name">Upstash</span>
+              <span class="type-desc">REST or rediss:// PING</span>
+            </button>
+            <button type="button" class="type-card" data-value="postgres">
+              <span class="type-name">Postgres</span>
+              <span class="type-desc">Direct SQL / Pooler</span>
+            </button>
+            <button type="button" class="type-card" data-value="http">
+              <span class="type-name">HTTP</span>
+              <span class="type-desc">Any health endpoint</span>
+            </button>
+            <button type="button" class="type-card" data-value="redis">
+              <span class="type-name">Redis</span>
+              <span class="type-desc">Any Redis PING</span>
+            </button>
+          </div>
+          <input type="hidden" id="fieldType" value="supabase" />
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="fieldName">Display Name</label>
+            <input id="fieldName" type="text" required placeholder="e.g. My App Supabase" />
+          </div>
+          <div class="field field-sm">
+            <label for="fieldTimeout">Timeout (sec)</label>
+            <input id="fieldTimeout" type="number" min="1" max="120" value="10" />
+          </div>
+        </div>
+
+        <!-- URL field (shared across all types with contextual labels) -->
+        <div class="field">
+          <label for="fieldUrl" id="labelUrl">Supabase Project URL</label>
+          <input id="fieldUrl" type="text" required placeholder="https://your-project-ref.supabase.co" />
+          <p class="field-hint" id="hintUrl">Found in Supabase Dashboard → Project Settings → Data API.</p>
+        </div>
+
+        <!-- API key / token (Supabase key, Upstash REST token) -->
+        <div id="apiKeyField" class="field">
+          <label for="fieldApiKey" id="labelApiKey">API Key (anon / publishable key)</label>
+          <input id="fieldApiKey" type="password" autocomplete="off" placeholder="sb_publishable_… or eyJhbGciOi…" />
+          <p class="field-hint" id="hintApiKey">Kept on the server; the UI only ever sees a masked preview.</p>
+        </div>
+
+        <!-- Supabase-specific fields -->
+        <div id="supabaseFields" class="contextual-fields">
+          <div class="field-row">
+            <div class="field">
+              <label for="fieldTable">Table Name <span class="badge-rec">Recommended</span></label>
+              <input id="fieldTable" type="text" placeholder="e.g. keep_alive or users" />
+            </div>
+            <div class="field field-sm">
+              <label for="fieldSchema">Schema</label>
+              <input id="fieldSchema" type="text" placeholder="public" value="public" />
+            </div>
+          </div>
+          <div class="callout">
+            <strong>Tip for Supabase free tier:</strong> Supabase pauses projects after 7 days without database activity. Point this at any table, or create an empty one (RLS on, no policies: nothing is exposed, but the query still runs):
+            <code class="sql-snippet" id="sqlSnippet" title="Click to copy">create table if not exists public.keep_alive (id int primary key); alter table public.keep_alive enable row level security;</code>
+          </div>
+        </div>
+
+        <!-- Postgres-specific fields -->
+        <div id="postgresFields" class="contextual-fields hidden">
+          <div class="field">
+            <label for="fieldQuery">SQL Query</label>
+            <input id="fieldQuery" type="text" placeholder="SELECT 1" value="SELECT 1" />
+            <p class="field-hint">Uses simple protocol so Supabase Transaction Pooler (port 6543) works out of the box.</p>
+          </div>
+        </div>
+
+        <!-- HTTP-specific fields -->
+        <div id="httpFields" class="contextual-fields hidden">
+          <div class="field-row">
+            <div class="field field-sm">
+              <label for="fieldMethod">HTTP Method</label>
+              <select id="fieldMethod">
+                <option value="GET">GET</option>
+                <option value="HEAD">HEAD</option>
+                <option value="POST">POST</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="fieldHeaders">Optional Headers (JSON)</label>
+              <input id="fieldHeaders" type="text" placeholder='{"Authorization":"Bearer ..."}' />
+            </div>
+          </div>
+        </div>
+
+        <!-- Cron schedule -->
+        <div class="field">
+          <label for="fieldSchedule">Cron Schedule</label>
+          <input id="fieldSchedule" type="text" required placeholder="0 9 * * *" value="0 9 * * *" />
+          <div class="preset-chips">
+            <button type="button" class="chip" data-cron="*/15 * * * *">Every 15m</button>
+            <button type="button" class="chip" data-cron="0 * * * *">Hourly</button>
+            <button type="button" class="chip" data-cron="0 */6 * * *">Every 6h</button>
+            <button type="button" class="chip" data-cron="0 9 * * *">Daily 09:00</button>
+            <button type="button" class="chip" data-cron="0 9 */2 * *">Every 2 days</button>
+          </div>
+          <p class="field-hint">Standard 5-field cron: minute hour day-of-month month day-of-week (uses server local timezone).</p>
+        </div>
+
+        <div class="field checkbox-field">
+          <label class="checkbox-label">
+            <input id="fieldEnabled" type="checkbox" checked />
+            <span>Enable scheduled pings immediately</span>
+          </label>
+        </div>
+
+        <div id="testResultBox" class="test-result hidden"></div>
+
+        <div class="modal-footer">
+          <button id="testConnBtn" class="btn btn-secondary" type="button">Test Connection</button>
+          <div class="modal-footer-right">
+            <button id="cancelModalBtn" class="btn btn-ghost" type="button">Cancel</button>
+            <button id="saveTargetBtn" class="btn btn-primary" type="submit">Save Target</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

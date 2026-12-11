@@ -1,0 +1,18 @@
+services:
+  stay-alive:
+    build: .
+    container_name: stay-alive
+    restart: unless-stopped
+    # Time to flush batched ping history to Neon on shutdown.
+    stop_grace_period: 45s
+    # Only reachable from the VPS itself; NGINX proxies the public domain to it.
+    ports:
+      - "127.0.0.1:8080:8080"
+    # DATABASE_URL, STAY_ALIVE_ENCRYPTION_KEY, STAY_ALIVE_PASSWORD, TZ (see .env.example)
+    env_file: .env
+    volumes:
+      # Only used when DATABASE_URL is not set (local JSON storage fallback).
+      - stay-alive-data:/data
+
+volumes:
+  stay-alive-data:
